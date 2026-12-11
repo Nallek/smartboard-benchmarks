@@ -154,5 +154,161 @@
                 }
             }
         ]
+    },
+    {
+        "runId": "1.14-smartboard_1796961770",
+        "timestampIso": "2026-12-11T04:02:50.436994100Z",
+        "appVersion": "1.14-smartboard",
+        "changeNote": "v1.14: 55k SymSpell dict, vowel/double-letter QWERTY weighting, URL/inflection/casing/newline guards & sharper prompts",
+        "totalCases": 66,
+        "models": [
+            {
+                "id": "char_decoder_only",
+                "displayName": "CharDecoder Only (Stage 1)",
+                "category": "baseline",
+                "passRatePct": 72.7,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 69.0,
+                "avgWordAccuracyPct": 96.6,
+                "regressed": 0,
+                "avgLatencyMs": 0.5,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 100.0,
+                    "T2": 0.0,
+                    "T3": 100.0,
+                    "T4": 75.0,
+                    "T5": 87.5,
+                    "T6": 100.0,
+                    "T7": 50.0
+                }
+            },
+            {
+                "id": "smollm2_360m_diff",
+                "displayName": "SmolLM2 360M (Fast Diff)",
+                "category": "on-device",
+                "passRatePct": 72.7,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 69.0,
+                "avgWordAccuracyPct": 97.0,
+                "regressed": 0,
+                "avgLatencyMs": 51.7,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 100.0,
+                    "T2": 30.0,
+                    "T3": 100.0,
+                    "T4": 87.5,
+                    "T5": 75.0,
+                    "T6": 66.7,
+                    "T7": 40.0
+                }
+            },
+            {
+                "id": "qwen3_0_6b_diff",
+                "displayName": "Qwen3 0.6B (Fast Diff)",
+                "category": "on-device",
+                "passRatePct": 71.2,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 67.2,
+                "avgWordAccuracyPct": 96.3,
+                "regressed": 1,
+                "avgLatencyMs": 49.6,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 87.5,
+                    "T2": 10.0,
+                    "T3": 87.5,
+                    "T4": 87.5,
+                    "T5": 75.0,
+                    "T6": 100.0,
+                    "T7": 50.0
+                }
+            },
+            {
+                "id": "qwen2_5_1_5b_diff",
+                "displayName": "Qwen2.5 1.5B (Fast Diff)",
+                "category": "on-device",
+                "passRatePct": 77.3,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 74.1,
+                "avgWordAccuracyPct": 97.1,
+                "regressed": 0,
+                "avgLatencyMs": 32.7,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 100.0,
+                    "T2": 20.0,
+                    "T3": 87.5,
+                    "T4": 87.5,
+                    "T5": 100.0,
+                    "T6": 100.0,
+                    "T7": 50.0
+                }
+            },
+            {
+                "id": "qwen3_1_7b_diff",
+                "displayName": "Qwen3 1.7B (Fast Diff)",
+                "category": "on-device",
+                "passRatePct": 71.2,
+                "cleanPreservationPct": 87.5,
+                "errorPassRatePct": 69.0,
+                "avgWordAccuracyPct": 96.8,
+                "regressed": 1,
+                "avgLatencyMs": 44.8,
+                "tierPassRates": {
+                    "T0": 87.5,
+                    "T1": 100.0,
+                    "T2": 60.0,
+                    "T3": 87.5,
+                    "T4": 50.0,
+                    "T5": 75.0,
+                    "T6": 100.0,
+                    "T7": 30.0
+                }
+            },
+            {
+                "id": "qwen3_1_7b_rewrite",
+                "displayName": "Qwen3 1.7B (Full Rewrite)",
+                "category": "on-device",
+                "passRatePct": 87.9,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 86.2,
+                "avgWordAccuracyPct": 99.0,
+                "regressed": 0,
+                "avgLatencyMs": 86.1,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 100.0,
+                    "T2": 70.0,
+                    "T3": 100.0,
+                    "T4": 100.0,
+                    "T5": 100.0,
+                    "T6": 100.0,
+                    "T7": 50.0
+                }
+            },
+            {
+                "id": "gemma4_e2b_diff",
+                "displayName": "Gemma 4 E2B (Reference)",
+                "category": "reference",
+                "passRatePct": 89.4,
+                "cleanPreservationPct": 100.0,
+                "errorPassRatePct": 87.9,
+                "avgWordAccuracyPct": 99.0,
+                "regressed": 0,
+                "avgLatencyMs": 69.1,
+                "tierPassRates": {
+                    "T0": 100.0,
+                    "T1": 100.0,
+                    "T2": 70.0,
+                    "T3": 100.0,
+                    "T4": 100.0,
+                    "T5": 100.0,
+                    "T6": 100.0,
+                    "T7": 60.0
+                }
+            }
+        ]
     }
 ]
