@@ -6,6 +6,7 @@
   const state = {
     latest: null,
     history: [],
+    selectedSuite: "all", // "all" | "curated" | "simulated"
     selectedTier: "all",
     statusFilter: "all",
     modelFocus: "all",
@@ -35,6 +36,79 @@
     if (pct >= 45) return "heat-warn";
     return "heat-low";
   };
+
+  function inSelectedSuite(c) {
+    if (state.selectedSuite === "curated") return c.tier <= 10;
+    if (state.selectedSuite === "simulated") return c.tier >= 11;
+    return true;
+  }
+
+  function computeScopedView() {
+    const data = state.latest;
+    const cases = data.cases.filter(inSelectedSuite);
+    const caseIds = new Set(cases.map((c) => c.id));
+    const casesById = new Map(cases.map((c) => [c.id, c]));
+
+    const models = data.models.map((m) => {
+      const evals = m.results.filter((r) => caseIds.has(r.caseId));
+      const total = evals.length || 1;
+      const passed = evals.filter((r) => r.status === "pass").length;
+      const partial = evals.filter((r) => r.status === "partial").length;
+      const failed = evals.filter((r) => r.status === "fail").length;
+      const regressed = evals.filter((r) => r.status === "regressed").length;
+
+      const cleanEvals = evals.filter((r) => casesById.get(r.caseId)?.strictNoChange);
+      const errorEvals = evals.filter((r) => !casesById.get(r.caseId)?.strictNoChange);
+      const cleanPreservationPct = cleanEvals.length
+        ? (cleanEvals.filter((r) => r.status === "pass").length * 100) / cleanEvals.length
+        : 100;
+      const avgWordAccuracyPct = evals.reduce((a, r) => a + r.wordAccuracyPct, 0) / total;
+      const avgErrorFixPct = errorEvals.length
+        ? errorEvals.reduce((a, r) => a + r.errorFixPct, 0) / errorEvals.length
+        : 100;
+      const avgLatencyMs = evals.reduce((a, r) => a + r.totalMs, 0) / total;
+
+      const tiersMap = new Map();
+      for (const c of cases) {
+        if (!tiersMap.has(c.tier)) {
+          tiersMap.set(c.tier, { tier: c.tier, tierName: c.tierName, ids: new Set() });
+        }
+        tiersMap.get(c.tier).ids.add(c.id);
+      }
+      const tiers = [...tiersMap.values()]
+        .sort((a, b) => a.tier - b.tier)
+        .map((t) => {
+          const te = evals.filter((r) => t.ids.has(r.caseId));
+          const tp = te.filter((r) => r.status === "pass").length;
+          return {
+            tier: t.tier,
+            tierName: t.tierName,
+            total: te.length,
+            passed: tp,
+            passRatePct: te.length ? (tp * 100) / te.length : 0,
+            avgWordAccuracyPct: te.length ? te.reduce((a, r) => a + r.wordAccuracyPct, 0) / te.length : 0
+          };
+        });
+
+      return {
+        spec: m.spec,
+        totalCases: evals.length,
+        passed,
+        partial,
+        failed,
+        regressed,
+        passRatePct: (passed * 100) / total,
+        cleanPreservationPct,
+        avgWordAccuracyPct,
+        avgErrorFixPct,
+        avgLatencyMs,
+        tiers,
+        results: evals
+      };
+    });
+
+    return { cases, models };
+  }
 
   function highlightAgainstExpected(actual, expected) {
     const aWords = actual.split(/(\s+)/);
@@ -71,6 +145,22 @@
     const data = state.latest;
     if (!data) return;
 
+    const curatedCount = data.cases.filter((c) => c.tier <= 10).length;
+    const simCount = data.cases.filter((c) => c.tier >= 11).length;
+    const tabs = document.querySelectorAll("#suiteTabs .suite-tab");
+    tabs.forEach((btn) => {
+      const s = btn.dataset.suite;
+      btn.classList.toggle("active", s === state.selectedSuite);
+      if (s === "all") btn.textContent = `All Suites (${data.totalCases})`;
+      if (s === "curated") btn.textContent = `Curated Ladder T0–T10 (${curatedCount})`;
+      if (s === "simulated") btn.textContent = `Simulated Multi-Paragraph Sim 0–3 (${simCount})`;
+    });
+    if (simCount === 0) {
+      document.getElementById("suiteTabs").style.display = "none";
+    } else {
+      document.getElementById("suiteTabs").style.display = "flex";
+    }
+
     document.getElementById("versionPill").textContent = `v${data.appVersion}`;
     document.getElementById("casesPill").textContent = `${data.totalCases} cases • ${data.models.length} models`;
     document.getElementById("updatedPill").textContent = `Updated ${fmtDate(data.timestampIso)}`;
@@ -78,30 +168,35 @@
     document.getElementById("pipelineDesc").textContent = data.pipelineDescription || "";
     document.getElementById("footerRunId").textContent = `Run ID: ${data.runId}`;
 
-    // Populate model dropdown
     const modelSel = document.getElementById("modelFocus");
     modelSel.innerHTML = `<option value="all">Models: Show all (${data.models.length})</option>` +
       data.models.map((m) => `<option value="${esc(m.spec.id)}">${esc(m.spec.displayName)}</option>`).join("");
     modelSel.value = state.modelFocus;
 
-    renderLeaderboard();
-    renderMatrix();
+    renderScopedViews();
     renderHistory();
-    renderTierChips();
-    renderCases();
   }
 
-  function renderLeaderboard() {
+  function renderScopedViews() {
+    const view = computeScopedView();
+    renderLeaderboard(view);
+    renderMatrix(view);
+    renderTierChips(view);
+    renderCases(view);
+  }
+
+  function renderLeaderboard(view) {
     const grid = document.getElementById("leaderboardGrid");
-    const sorted = [...state.latest.models].sort((a, b) =>
+    const sorted = [...view.models].sort((a, b) =>
       b.passRatePct - a.passRatePct || b.avgWordAccuracyPct - a.avgWordAccuracyPct
     );
 
     grid.innerHTML = sorted.map((m) => {
-      const passW = (m.passed / m.totalCases) * 100;
-      const partW = (m.partial / m.totalCases) * 100;
-      const failW = (m.failed / m.totalCases) * 100;
-      const regW = (m.regressed / m.totalCases) * 100;
+      const denom = m.totalCases || 1;
+      const passW = (m.passed / denom) * 100;
+      const partW = (m.partial / denom) * 100;
+      const failW = (m.failed / denom) * 100;
+      const regW = (m.regressed / denom) * 100;
       const active = state.modelFocus === m.spec.id ? "active" : "";
       const ceilingCls = m.spec.category === "ceiling" ? "is-ceiling" : "";
       const tagClass = `tag-${m.spec.category}`;
@@ -125,7 +220,7 @@
             <div class="bar-regress" style="width:${regW}%"></div>
           </div>
           <div class="model-metrics">
-            <div class="metric-item"><span>Clean (T0)</span><span class="metric-val ${m.cleanPreservationPct === 100 ? "good" : "bad"}">${m.cleanPreservationPct.toFixed(0)}%</span></div>
+            <div class="metric-item"><span>Clean</span><span class="metric-val ${m.cleanPreservationPct === 100 ? "good" : "bad"}">${m.cleanPreservationPct.toFixed(0)}%</span></div>
             <div class="metric-item"><span>Word Acc</span><span class="metric-val">${m.avgWordAccuracyPct.toFixed(1)}%</span></div>
             <div class="metric-item"><span>Regressions</span><span class="metric-val ${m.regressed > 0 ? "bad" : "good"}">${m.regressed}</span></div>
             <div class="metric-item"><span>Phone Size</span><span class="metric-val">${sizeStr}</span></div>
@@ -142,27 +237,30 @@
         const id = el.dataset.modelId;
         state.modelFocus = state.modelFocus === id ? "all" : id;
         document.getElementById("modelFocus").value = state.modelFocus;
-        renderLeaderboard();
-        renderCases();
+        renderScopedViews();
       });
     });
   }
 
-  function renderMatrix() {
+  function renderMatrix(view) {
     const table = document.getElementById("matrixTable");
-    const models = [...state.latest.models].sort((a, b) => b.passRatePct - a.passRatePct);
+    const models = [...view.models].sort((a, b) =>
+      b.passRatePct - a.passRatePct || b.avgWordAccuracyPct - a.avgWordAccuracyPct
+    );
     const tiers = models[0]?.tiers || [];
 
-    const headCols = tiers.map((t) =>
-      `<th>T${t.tier}<br/>${esc(t.tierName)}</th>`
-    ).join("");
+    const headCols = tiers.map((t) => {
+      const shortPrefix = t.tier >= 11 ? `Sim-${t.tier - 11}` : `T${t.tier}`;
+      const shortName = t.tierName.replace(/^Sim-\d+:\s*/, "");
+      return `<th>${shortPrefix}<br/>${esc(shortName)}</th>`;
+    }).join("");
 
     const rows = models.map((m) => {
       const cells = m.tiers.map((t) => `
         <td>
-          <button class="cell-btn ${heatClass(t.passRatePct)}" data-tier="${t.tier}" data-model="${esc(m.spec.id)}">
+          <button class="cell-btn ${heatClass(t.passRatePct)}" data-tier="${t.tier}" data-model="${esc(m.spec.id)}" title="Word accuracy: ${t.avgWordAccuracyPct.toFixed(1)}%">
             <span class="cell-pct">${t.passRatePct.toFixed(0)}%</span>
-            <span class="cell-frac">${t.passed}/${t.total}</span>
+            <span class="cell-frac">${t.passed}/${t.total} • ${t.avgWordAccuracyPct.toFixed(0)}%w</span>
           </button>
         </td>
       `).join("");
@@ -191,9 +289,7 @@
         state.selectedTier = btn.dataset.tier;
         state.modelFocus = btn.dataset.model;
         document.getElementById("modelFocus").value = state.modelFocus;
-        renderLeaderboard();
-        renderTierChips();
-        renderCases();
+        renderScopedViews();
         document.getElementById("explorerSection").scrollIntoView({ behavior: "smooth" });
       });
     });
@@ -230,7 +326,7 @@
     let xLabels = "";
     hist.forEach((entry, idx) => {
       const x = xFor(idx);
-      xLabels += `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="#8b96aa" font-size="11">v${esc(entry.appVersion)}</text>`;
+      xLabels += `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="#8b96aa" font-size="10.5">v${esc(entry.appVersion.replace("-smartboard", ""))}</text>`;
     });
 
     let seriesSvg = "";
@@ -258,7 +354,6 @@
       </span>
     `).join("");
 
-    // Run history log table (newest first)
     const rows = [...hist].reverse().map((h) => {
       const bestOnDevice = h.models
         .filter((m) => m.category === "on-device")
@@ -269,7 +364,7 @@
           <td>${fmtDate(h.timestampIso)}</td>
           <td style="text-align:left">${esc(h.changeNote)}</td>
           <td>${h.totalCases}</td>
-          <td>${bestOnDevice ? `${esc(bestOnDevice.displayName)}: <strong>${bestOnDevice.passRatePct.toFixed(1)}%</strong>` : "—"}</td>
+          <td>${bestOnDevice ? `${esc(bestOnDevice.displayName)}: <strong>${bestOnDevice.passRatePct.toFixed(1)}%</strong> (${bestOnDevice.avgWordAccuracyPct.toFixed(1)}%w)` : "—"}</td>
           <td>${bestOnDevice ? `${bestOnDevice.regressed}` : "—"}</td>
         </tr>
       `;
@@ -282,7 +377,7 @@
           <th>Date</th>
           <th style="text-align:left">Change Note</th>
           <th>Cases</th>
-          <th>Flagship Score</th>
+          <th>Best On-Device</th>
           <th>Regressions</th>
         </tr>
       </thead>
@@ -290,12 +385,15 @@
     `;
   }
 
-  function renderTierChips() {
+  function renderTierChips(view) {
     const wrap = document.getElementById("tierChips");
-    const tiers = state.latest.models[0]?.tiers || [];
+    const tiers = view.models[0]?.tiers || [];
     const chips = [
-      { key: "all", label: `All Tiers (${state.latest.totalCases})` },
-      ...tiers.map((t) => ({ key: String(t.tier), label: `T${t.tier}: ${t.tierName} (${t.total})` }))
+      { key: "all", label: `All Tiers (${view.cases.length})` },
+      ...tiers.map((t) => ({
+        key: String(t.tier),
+        label: t.tier >= 11 ? `${t.tierName} (${t.total})` : `T${t.tier}: ${t.tierName} (${t.total})`
+      }))
     ];
     wrap.innerHTML = chips.map((c) => `
       <button class="chip ${state.selectedTier === c.key ? "active" : ""}" data-tier="${c.key}">${esc(c.label)}</button>
@@ -304,30 +402,27 @@
     wrap.querySelectorAll(".chip").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.selectedTier = btn.dataset.tier;
-        renderTierChips();
-        renderCases();
+        renderScopedViews();
       });
     });
   }
 
-  function renderCases() {
+  function renderCases(view) {
     const list = document.getElementById("casesList");
-    const data = state.latest;
     const q = state.search.trim().toLowerCase();
 
-    // Index evaluations by (modelId -> caseId)
     const modelsToShow = state.modelFocus === "all"
-      ? data.models
-      : data.models.filter((m) => m.spec.id === state.modelFocus);
+      ? view.models
+      : view.models.filter((m) => m.spec.id === state.modelFocus);
 
     const evalMap = new Map();
-    data.models.forEach((m) => {
+    view.models.forEach((m) => {
       const mMap = new Map();
       m.results.forEach((r) => mMap.set(r.caseId, r));
       evalMap.set(m.spec.id, mMap);
     });
 
-    const filtered = data.cases.filter((c) => {
+    const filtered = view.cases.filter((c) => {
       if (state.selectedTier !== "all" && String(c.tier) !== state.selectedTier) return false;
       if (q) {
         const hay = `${c.id} ${c.label} ${c.tierName} ${c.input} ${c.expected}`.toLowerCase();
@@ -342,18 +437,19 @@
     });
 
     document.getElementById("explorerCount").textContent =
-      `Showing ${filtered.length} of ${data.cases.length} cases`;
+      `Showing ${filtered.length} of ${view.cases.length} cases`;
 
     if (!filtered.length) {
       list.innerHTML = `<div class="card empty-state">No test cases match your current filters.</div>`;
       return;
     }
 
-    const stage1Model = data.models.find((m) => m.spec.id === "char_decoder_only") || data.models[0];
+    const stage1Model = view.models.find((m) => m.spec.id === "char_decoder_only") || view.models[0];
     list.innerHTML = filtered.map((c) => {
       const firstEval = evalMap.get(stage1Model.spec.id)?.get(c.id);
       const stage1Text = firstEval?.stage1Output ?? c.input;
       const stage1Changed = stage1Text !== c.input;
+      const tierBadge = c.tier >= 11 ? esc(c.tierName) : `T${c.tier} • ${esc(c.tierName)}`;
 
       const rowsHtml = modelsToShow.map((m) => {
         const ev = evalMap.get(m.spec.id)?.get(c.id);
@@ -369,7 +465,7 @@
             <div class="row-model">${esc(m.spec.displayName)}</div>
             <div><span class="status-badge st-${esc(ev.status)}">${esc(ev.status)}</span></div>
             <div class="row-output">${outHtml}${rawBlock}</div>
-            <div class="row-meta">${ev.wordAccuracyPct.toFixed(0)}% • ${ev.totalMs.toFixed(0)}ms</div>
+            <div class="row-meta">${ev.wordAccuracyPct.toFixed(0)}%w • ${ev.totalMs.toFixed(0)}ms</div>
           </div>
         `;
       }).join("");
@@ -378,7 +474,7 @@
         <article class="case-card">
           <div class="case-header">
             <div class="case-title-wrap">
-              <span class="tier-badge">T${c.tier} • ${esc(c.tierName)}</span>
+              <span class="tier-badge">${tierBadge}</span>
               <span class="case-label">${esc(c.label)}</span>
             </div>
             <span class="case-id">${esc(c.id)}</span>
@@ -404,18 +500,24 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll("#suiteTabs .suite-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedSuite = btn.dataset.suite;
+        state.selectedTier = "all";
+        renderAll();
+      });
+    });
     document.getElementById("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value;
-      renderCases();
+      renderScopedViews();
     });
     document.getElementById("statusFilter").addEventListener("change", (e) => {
       state.statusFilter = e.target.value;
-      renderCases();
+      renderScopedViews();
     });
     document.getElementById("modelFocus").addEventListener("change", (e) => {
       state.modelFocus = e.target.value;
-      renderLeaderboard();
-      renderCases();
+      renderScopedViews();
     });
   }
 
