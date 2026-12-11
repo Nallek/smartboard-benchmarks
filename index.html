@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartBoard AI Benchmark Suite</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow">100% On-Device Android Keyboard • Live Regression Tracker</div>
+          <h1>SmartBoard AI Benchmark Suite</h1>
+        </div>
+        <div class="meta-pills" id="metaPills">
+          <span class="pill pill-accent" id="versionPill">Loading…</span>
+          <span class="pill" id="casesPill">— cases</span>
+          <span class="pill" id="updatedPill">—</span>
+        </div>
+      </div>
+      <p class="hero-note" id="changeNote">Loading latest benchmark run…</p>
+      <p class="hero-pipeline" id="pipelineDesc"></p>
+    </header>
+
+    <main id="appMain">
+      <!-- Model Leaderboard -->
+      <section class="section">
+        <div class="section-head">
+          <h2>Model Leaderboard</h2>
+          <span class="section-sub">Ranked by overall pass rate across all tiers (Stage 1 CharDecoder + Stage 2 LLM + CorrectionGuard)</span>
+        </div>
+        <div class="leaderboard-grid" id="leaderboardGrid"></div>
+      </section>
+
+      <!-- Difficulty Tier Matrix -->
+      <section class="section">
+        <div class="section-head">
+          <h2>Accuracy by Difficulty Tier</h2>
+          <span class="section-sub">Tap any cell to inspect those exact test cases below</span>
+        </div>
+        <div class="table-wrap">
+          <table class="matrix-table" id="matrixTable"></table>
+        </div>
+      </section>
+
+      <!-- Version History -->
+      <section class="section" id="historySection">
+        <div class="section-head">
+          <h2>Progress Across Changes</h2>
+          <span class="section-sub">Updated automatically on every SmartBoard change</span>
+        </div>
+        <div class="card history-card">
+          <div id="historyChartWrap" class="chart-wrap"></div>
+          <div class="history-legend" id="historyLegend"></div>
+          <div class="table-wrap" style="margin-top: 16px;">
+            <table class="history-table" id="historyTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Case Explorer -->
+      <section class="section" id="explorerSection">
+        <div class="section-head">
+          <h2>Interactive Test Case Explorer</h2>
+          <span class="section-sub" id="explorerCount">Showing all cases</span>
+        </div>
+
+        <div class="controls card">
+          <div class="control-row">
+            <input type="search" id="searchInput" class="search-input" placeholder="Search input, expected, or label (e.g. ibwknder, fox, co text)..." />
+            <select id="statusFilter" class="select-input" aria-label="Filter by status">
+              <option value="all">Status: All cases</option>
+              <option value="any_miss">Any model missed / failed</option>
+              <option value="any_regressed">Any model regressed</option>
+              <option value="all_passed">All models passed</option>
+              <option value="diff_models">Models disagreed</option>
+            </select>
+            <select id="modelFocus" class="select-input" aria-label="Focus model">
+              <option value="all">Models: Show all</option>
+            </select>
+          </div>
+          <div class="tier-chips" id="tierChips"></div>
+        </div>
+
+        <div class="cases-list" id="casesList"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>SmartBoard • 100% On-Device Fat-Finger Keyboard Benchmarks</span>
+      <span id="footerRunId"></span>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
