@@ -198,7 +198,7 @@
       const failW = (m.failed / denom) * 100;
       const regW = (m.regressed / denom) * 100;
       const active = state.modelFocus === m.spec.id ? "active" : "";
-      const ceilingCls = m.spec.category === "ceiling" ? "is-ceiling" : "";
+      const ceilingCls = m.spec.category === "ceiling" ? "is-ceiling" : (m.spec.category === "finetuned" ? "is-finetuned" : "");
       const tagClass = `tag-${m.spec.category}`;
       const sizeStr = m.spec.category === "ceiling" ? "Cloud" : (m.spec.phoneSizeMb > 0 ? `${m.spec.phoneSizeMb} MB` : "0 MB");
       const latStr = m.spec.category === "ceiling" ? "Blind" : `${m.avgLatencyMs.toFixed(0)} ms`;
@@ -356,7 +356,7 @@
 
     const rows = [...hist].reverse().map((h) => {
       const bestOnDevice = h.models
-        .filter((m) => m.category === "on-device")
+        .filter((m) => m.category === "on-device" || m.category === "finetuned")
         .sort((a, b) => b.passRatePct - a.passRatePct)[0];
       return `
         <tr>

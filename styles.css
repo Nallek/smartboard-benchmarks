@@ -219,9 +219,15 @@ h2 {
 }
 
 .tag-on-device { background: var(--accent-dim); color: var(--accent); }
+.tag-finetuned { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
 .tag-baseline { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
 .tag-reference { background: rgba(147, 197, 253, 0.16); color: #93c5fd; }
 .tag-ceiling { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
+
+.model-card.is-finetuned {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: linear-gradient(135deg, #13202b 0%, #171b22 100%);
+}
 
 .model-card.is-ceiling {
   border-color: rgba(192, 132, 252, 0.45);
