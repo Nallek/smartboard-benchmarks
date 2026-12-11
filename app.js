@@ -1,6 +1,6 @@
 (() => {
   const PALETTE = [
-    "#b8dc8c", "#60a5fa", "#f472b6", "#facc15", "#34d399", "#c084fc", "#fb923c"
+    "#c084fc", "#b8dc8c", "#60a5fa", "#f472b6", "#facc15", "#34d399", "#fb923c", "#38bdf8", "#a3e635", "#e879f9"
   ];
 
   const state = {
@@ -103,11 +103,13 @@
       const failW = (m.failed / m.totalCases) * 100;
       const regW = (m.regressed / m.totalCases) * 100;
       const active = state.modelFocus === m.spec.id ? "active" : "";
+      const ceilingCls = m.spec.category === "ceiling" ? "is-ceiling" : "";
       const tagClass = `tag-${m.spec.category}`;
-      const sizeStr = m.spec.phoneSizeMb > 0 ? `${m.spec.phoneSizeMb} MB` : "0 MB";
+      const sizeStr = m.spec.category === "ceiling" ? "Cloud" : (m.spec.phoneSizeMb > 0 ? `${m.spec.phoneSizeMb} MB` : "0 MB");
+      const latStr = m.spec.category === "ceiling" ? "Blind" : `${m.avgLatencyMs.toFixed(0)} ms`;
 
       return `
-        <article class="model-card ${active}" data-model-id="${esc(m.spec.id)}">
+        <article class="model-card ${active} ${ceilingCls}" data-model-id="${esc(m.spec.id)}">
           <div class="model-card-top">
             <div class="model-name">${esc(m.spec.displayName)}</div>
             <span class="model-tag ${tagClass}">${esc(m.spec.category)}</span>
@@ -127,7 +129,7 @@
             <div class="metric-item"><span>Word Acc</span><span class="metric-val">${m.avgWordAccuracyPct.toFixed(1)}%</span></div>
             <div class="metric-item"><span>Regressions</span><span class="metric-val ${m.regressed > 0 ? "bad" : "good"}">${m.regressed}</span></div>
             <div class="metric-item"><span>Phone Size</span><span class="metric-val">${sizeStr}</span></div>
-            <div class="metric-item"><span>PC Avg</span><span class="metric-val">${m.avgLatencyMs.toFixed(0)} ms</span></div>
+            <div class="metric-item"><span>PC Avg</span><span class="metric-val">${latStr}</span></div>
             <div class="metric-item"><span>Err Fixed</span><span class="metric-val">${m.avgErrorFixPct.toFixed(0)}%</span></div>
           </div>
           <div class="model-note">${esc(m.spec.note)}</div>
@@ -261,15 +263,14 @@
       const bestOnDevice = h.models
         .filter((m) => m.category === "on-device")
         .sort((a, b) => b.passRatePct - a.passRatePct)[0];
-      const flagship = h.models.find((m) => m.id === "qwen3_1_7b_diff") || bestOnDevice;
       return `
         <tr>
           <td><strong>v${esc(h.appVersion)}</strong></td>
           <td>${fmtDate(h.timestampIso)}</td>
           <td style="text-align:left">${esc(h.changeNote)}</td>
           <td>${h.totalCases}</td>
-          <td>${flagship ? `${esc(flagship.displayName)}: <strong>${flagship.passRatePct.toFixed(1)}%</strong>` : "—"}</td>
-          <td>${flagship ? `${flagship.regressed}` : "—"}</td>
+          <td>${bestOnDevice ? `${esc(bestOnDevice.displayName)}: <strong>${bestOnDevice.passRatePct.toFixed(1)}%</strong>` : "—"}</td>
+          <td>${bestOnDevice ? `${bestOnDevice.regressed}` : "—"}</td>
         </tr>
       `;
     }).join("");
@@ -348,8 +349,9 @@
       return;
     }
 
+    const stage1Model = data.models.find((m) => m.spec.id === "char_decoder_only") || data.models[0];
     list.innerHTML = filtered.map((c) => {
-      const firstEval = evalMap.get(data.models[0].spec.id)?.get(c.id);
+      const firstEval = evalMap.get(stage1Model.spec.id)?.get(c.id);
       const stage1Text = firstEval?.stage1Output ?? c.input;
       const stage1Changed = stage1Text !== c.input;
 
