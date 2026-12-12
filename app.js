@@ -146,14 +146,16 @@
     if (!data) return;
 
     const curatedCount = data.cases.filter((c) => c.tier <= 10).length;
-    const simCount = data.cases.filter((c) => c.tier >= 11).length;
+    const simCases = data.cases.filter((c) => c.tier >= 11);
+    const simCount = simCases.length;
+    const maxSimIdx = simCases.length ? Math.max(...simCases.map((c) => c.tier)) - 11 : 3;
     const tabs = document.querySelectorAll("#suiteTabs .suite-tab");
     tabs.forEach((btn) => {
       const s = btn.dataset.suite;
       btn.classList.toggle("active", s === state.selectedSuite);
       if (s === "all") btn.textContent = `All Suites (${data.totalCases})`;
       if (s === "curated") btn.textContent = `Curated Ladder T0–T10 (${curatedCount})`;
-      if (s === "simulated") btn.textContent = `Simulated Multi-Paragraph Sim 0–3 (${simCount})`;
+      if (s === "simulated") btn.textContent = `Simulated Physics Sim 0–${maxSimIdx} (${simCount})`;
     });
     if (simCount === 0) {
       document.getElementById("suiteTabs").style.display = "none";
